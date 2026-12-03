@@ -204,6 +204,15 @@
     font-weight: 600;
   }
   .tag.no-clid { background: #F2E1DC; color: var(--danger); }
+  .selo-origem { font-size: 10.5px; padding: 3px 9px; border-radius: 999px; font-weight: 800; letter-spacing: 0.3px; }
+  .selo-anuncio { background: #D5EBD9; color: #1E6B34; }
+  .selo-base { background: #E1E4E7; color: #46525C; }
+  .selo-organico { background: #D9E8F5; color: #1F5A8C; }
+  .aviso-clid { margin-top: 6px; font-size: 10.5px; line-height: 1.35; color: #8A4B14; background: #FBEBD3; border-radius: 6px; padding: 4px 8px; }
+  .jornada { flex: 0 0 auto; background: #F6EFE0; border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 11.5px; color: var(--ink); }
+  .jornada .j-item { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .jornada .j-seta { opacity: 0.45; }
+  .jornada .j-aviso { background: #FBEBD3; border-color: #E8C58F; color: #8A4B14; }
 
   .actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
   .btn {
@@ -474,6 +483,7 @@
       <button class="close-btn" onclick="fecharChat()">✕</button>
     </div>
   </div>
+  <div class="jornada" id="chatJornada" style="display:none;"></div>
   <div class="chat-body" id="chatBody"></div>
   <div class="chat-input-row">
     <button class="chat-send-btn" id="chatFotoBtn" onclick="abrirEnvioFoto()" title="Enviar foto" style="background:var(--brand-2,#8a6d3b);">📷</button>
@@ -730,12 +740,30 @@
     return `<span class="badge-temp badge-temp-${lead.temperatura}">${t.emoji}${compacto ? '' : ' ' + t.label}</span>`;
   }
 
+  // Origem do lead: ANÚNCIO (veio de clique em anúncio), BASE (já é paciente: confirmação/pós-atendimento) ou ORGÂNICO (qualquer outra)
+  function origemLead(lead) {
+    const como = String(lead.como_chegou || '');
+    if (lead.ctwa_clid || lead.ad_id || /CTWA|an[uú]ncio|meta ads/i.test(como)) return 'anuncio';
+    if (/confirma|p[oó]s-?atendimento|base/i.test(como)) return 'base';
+    return 'organico';
+  }
+  const SELOS_ORIGEM = {
+    anuncio: { cls: 'selo-anuncio', texto: '📢 ANÚNCIO' },
+    base: { cls: 'selo-base', texto: '🏥 BASE' },
+    organico: { cls: 'selo-organico', texto: '🌱 ORGÂNICO' }
+  };
+  function seloOrigemHtml(lead) {
+    const o = SELOS_ORIGEM[origemLead(lead)];
+    return `<span class="selo-origem ${o.cls}">${o.texto}</span>`;
+  }
+
   function buildCard(lead) {
     const card = document.createElement('div');
     card.className = 'card clicavel';
     card.onclick = (e) => { if (e.target.closest('.actions')) return; abrirChat(lead); };
 
     const hasClid = !!lead.ctwa_clid;
+    const origem = origemLead(lead);
     const currentStage = lead.etapa_funil || 'novo';
     const nextStage = NEXT_STAGE[currentStage];
     const nextLabel = STAGES.find(s => s.id === nextStage);
@@ -749,10 +777,11 @@
       </div>
       ${lead.produto_interesse ? '<div class="interest">' + escapeHtml(lead.produto_interesse) + '</div>' : ''}
       <div class="tags">
-        <span class="tag ${hasClid ? '' : 'no-clid'}">${hasClid ? 'Veio de anúncio' : 'Sem origem rastreada'}</span>
+        ${seloOrigemHtml(lead)}
         <span class="badge-modo ${lead.atendimento_modo === 'humano' ? 'badge-modo-humano' : 'badge-modo-bot'}">${lead.atendimento_modo === 'humano' ? '🙋 Humano' : '🤖 IA'}</span>
         ${temperaturaBadge(lead)}
       </div>
+      ${origem === 'anuncio' && !hasClid ? '<div class="aviso-clid">⚠️ Anúncio sem ctwa_clid: a venda conta no painel, mas o Meta não recebe a conversão.</div>' : ''}
       <div class="actions"></div>
     `;
 
@@ -765,7 +794,7 @@
       actions.appendChild(btn);
     }
     // Encerramento sem conversão: paciente da base, agendado pela Sofia, que já foi atendido (não é venda de tráfego pago)
-    if (currentStage === 'aguardando_agenda' || currentStage === 'agendado') {
+    if (origem !== 'anuncio' && (currentStage === 'aguardando_agenda' || currentStage === 'agendado')) {
       const atendidoBtn = document.createElement('button');
       atendidoBtn.className = 'btn btn-secondary';
       atendidoBtn.textContent = 'Atendido (Base)';
@@ -874,6 +903,7 @@
             ${lead.produto_interesse ? '<div class="interesse">' + escapeHtml(lead.produto_interesse) + '</div>' : ''}
           </div>
           <div class="side">
+            ${seloOrigemHtml(lead)}
             ${temperaturaBadge(lead, true)}
             <span class="badge-modo ${lead.atendimento_modo === 'humano' ? 'badge-modo-humano' : 'badge-modo-bot'}">${lead.atendimento_modo === 'humano' ? '🙋' : '🤖'}</span>
             <span class="time">${timeAgo(lastActivityIso(lead))}</span>
@@ -993,10 +1023,63 @@
     document.getElementById('chatTelefone').textContent = lead.nome ? formatPhone(lead.telefone) : '';
     document.getElementById('chatPanel').classList.add('open');
     renderChatBody();
+    renderJornada(lead);
+  }
+  // Jornada do lead: origem -> etapas (histórico do funil) -> confirmações -> envio ao Meta
+  const ROTULO_ETAPA = {
+    novo: '🆕 Novo', em_conversa: '💬 Em conversa', aguardando_agenda: '📅 Agendou', aguardando_equipe: '🙋 Equipe',
+    agendado: '✅ Confirmou', compareceu: '🏥 Compareceu', em_atendimento: '🏥 Em atendimento', negociando: '🤝 Negociando',
+    venda: '💰 Venda', atendido: '🏥 Atendido (base)', perdido: '✖️ Perdido', em_resgate: '🔁 Resgate', rmkt: '🔁 Rmkt'
+  };
+  function diaMes(iso) {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  }
+  async function lerJornada(leadId) {
+    const chave = lerChave();
+    if (!chave) return null;
+    const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/painel_jornada', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ p_slug: SLUG, p_chave: chave, p_lead_id: leadId })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && !data.erro ? data : null;
+  }
+  async function renderJornada(lead) {
+    const el = document.getElementById('chatJornada');
+    const origem = origemLead(lead);
+    const itens = [];
+    const rotuloOrigem = { anuncio: '📢 Anúncio', base: '🏥 Base', organico: '🌱 Orgânico' }[origem];
+    itens.push({ t: new Date(lead.data_hora).getTime() || 0, h: `${rotuloOrigem} ${diaMes(lead.data_hora)}` });
+    const hist = Array.isArray(lead.historico_conversa) ? lead.historico_conversa : [];
+    const confirmacoes = hist.filter(m => m.role === 'user' && /Cliente clicou:\s*Sim, confirmo/i.test(m.content || '') && m.timestamp);
+    confirmacoes.forEach(m => itens.push({ t: new Date(m.timestamp).getTime(), h: `✅ Confirmou ${diaMes(m.timestamp)}` }));
+    el.style.display = 'flex';
+    el.innerHTML = itens.map(i => `<span class="j-item">${i.h}</span>`).join('<span class="j-seta">→</span>') + '<span class="j-item">carregando…</span>';
+    let jor = null;
+    try { jor = await lerJornada(lead.id); } catch (e) {}
+    if (leadAberto !== lead.id) return;
+    if (jor) {
+      let ultima = null;
+      (jor.etapas || []).forEach(e => {
+        if (!e.para || e.para === ultima || (e.para === 'agendado' && confirmacoes.length)) { ultima = e.para; return; }
+        ultima = e.para;
+        itens.push({ t: new Date(e.em).getTime(), h: `${ROTULO_ETAPA[e.para] || e.para} ${diaMes(e.em)}` });
+      });
+      (jor.conversoes || []).filter(c => c.status === 'ENVIADO').forEach(c => itens.push({ t: new Date(c.em).getTime(), h: `📤 Meta recebeu ${c.evento === 'venda' ? 'a venda' : 'lead qualificado'} ${diaMes(c.em)}` }));
+    }
+    itens.sort((a, b) => a.t - b.t);
+    let html = itens.map(i => `<span class="j-item">${i.h}</span>`).join('<span class="j-seta">→</span>');
+    if (lead.procedimento_interesse) html += `<span class="j-seta">→</span><span class="j-item">💉 ${escapeHtml(lead.procedimento_interesse)}</span>`;
+    if (origem === 'anuncio' && !lead.ctwa_clid) html += '<span class="j-item j-aviso">⚠️ sem ctwa_clid: Meta não recebe a conversão</span>';
+    el.innerHTML = html;
   }
   function fecharChat() {
     leadAberto = null;
     document.getElementById('chatPanel').classList.remove('open');
+    document.getElementById('chatJornada').style.display = 'none';
   }
   async function enviarResposta() {
     const input = document.getElementById('chatInput');
