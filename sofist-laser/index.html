@@ -312,6 +312,7 @@
   .stage-agendado { background: #E7D8A6; color: #7A5E00; }
   .stage-venda { background: #CFE7CF; color: #2E6B34; }
   .stage-perdido { background: #F2D7C9; color: #A4442E; }
+  .stage-atendido { background: #DDE3E8; color: #46525C; }
 
   /* Chat */
   .toast {
@@ -603,6 +604,7 @@
     { id: 'aguardando_agenda', label: 'Agendado', cor: '#8f5f8f' },
     { id: 'agendado', label: 'Confirmado', cor: '#D8B04A' },
     { id: 'venda', label: 'Venda', cor: '#4C6B47' },
+    { id: 'atendido', label: 'Atendido', cor: '#7A8B99' },
     { id: 'rmkt', label: 'Rmkt', cor: '#8fa3b0' },
     { id: 'perdido', label: 'Perdido', cor: '#A4442E' }
   ];
@@ -761,7 +763,16 @@
       btn.onclick = () => updateStage(lead.id, nextStage);
       actions.appendChild(btn);
     }
-    if (currentStage !== 'venda' && currentStage !== 'perdido') {
+    // Encerramento sem conversão: paciente da base, agendado pela Sofia, que já foi atendido (não é venda de tráfego pago)
+    if (currentStage === 'aguardando_agenda' || currentStage === 'agendado') {
+      const atendidoBtn = document.createElement('button');
+      atendidoBtn.className = 'btn btn-secondary';
+      atendidoBtn.textContent = 'Atendido (Base)';
+      atendidoBtn.title = 'Paciente da base que compareceu. Encerra o card sem contar como venda.';
+      atendidoBtn.onclick = () => updateStage(lead.id, 'atendido');
+      actions.appendChild(atendidoBtn);
+    }
+    if (currentStage !== 'venda' && currentStage !== 'perdido' && currentStage !== 'atendido') {
       const perdidoBtn = document.createElement('button');
       perdidoBtn.className = 'btn btn-perdido';
       perdidoBtn.textContent = 'Perdido';
@@ -895,6 +906,7 @@
   async function updateStage(leadId, novaEtapa) {
     const alteradoPor = attendantInput.value.trim() || 'Não informado';
     let valorVenda = null;
+    if (novaEtapa === 'atendido' && !window.confirm('Encerrar como ATENDIDO (paciente da base)? O card sai do funil e NÃO conta como venda nem vai pra resgate.')) return;
     if (novaEtapa === 'venda') {
       const input = window.prompt('Valor da venda (R$) — necessário pra registrar a conversão pro Meta:');
       if (input === null) return;
@@ -1283,7 +1295,7 @@
   function classificarTrafego(lead) {
     const etapa = lead.etapa_funil || 'novo';
     if (etapa === 'perdido') return 'negaram';
-    if (['venda', 'agendado', 'aguardando_agenda'].includes(etapa)) return 'avancou';
+    if (['venda', 'agendado', 'aguardando_agenda', 'atendido'].includes(etapa)) return 'avancou';
     if (etapa === 'aguardando_equipe') return 'aguardando_resposta_nossa'; // Sofia passou pra equipe: a resposta é nossa
     const hist = Array.isArray(lead.historico_conversa) ? lead.historico_conversa : [];
     if (hist.length === 0 || etapa === 'novo') return 'primeiro_atendimento';
