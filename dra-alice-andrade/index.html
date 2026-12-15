@@ -49,7 +49,10 @@
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #efe6d3; color: var(--ink); }
   .t-quente { background: #f6d8cf; color: var(--danger); } .t-morno { background: #f8e8bf; color: #8a6414; }
   .t-frio { background: #d8e6f0; color: var(--blue); } .t-sem { background: #ece7de; color: var(--ink-soft); }
-  .e-humano { background: #d9e8d6; color: var(--success); }
+  .e-humano, .e-agendado { background: #d9e8d6; color: var(--success); }
+  .acoes-lead { padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .acoes-lead .ok { background: var(--success); color: #fff; border-color: var(--success); }
+  .acoes-lead small { color: var(--ink-soft); }
   .vazio { text-align: center; color: var(--ink-soft); padding: 30px 0; }
   .gaveta { position: fixed; inset: 0; background: rgba(43,27,18,.45); display: none; z-index: 30; }
   .gaveta.aberta { display: block; }
@@ -92,7 +95,7 @@
     <div class="filtros">
       <input id="busca" type="search" placeholder="Buscar por nome ou telefone">
       <select id="fTemp"><option value="">Toda temperatura</option><option value="quente">Quente</option><option value="sem">Sem classificação</option></select>
-      <select id="fEtapa"><option value="">Toda etapa</option><option value="atendimento_humano">Transferido à equipe</option><option value="em_conversa">Sofia conversando</option></select>
+      <select id="fEtapa"><option value="">Toda etapa</option><option value="atendimento_humano">Transferido à equipe</option><option value="em_conversa">Sofia conversando</option><option value="agendado">Agendado</option></select>
     </div>
     <div id="lista"></div>
   </div>
@@ -106,7 +109,7 @@
   // Chave publicável: sozinha não lê nada; a função painel_leads só devolve dados com a chave do painel.
   const PUBLISHABLE = 'sb_publishable_HLxjLEt9tWD_9VJeWBzdCg_7mNxU9A3';
   const STORE = 'painel_chave_' + SLUG;
-  const ETAPAS = { atendimento_humano: 'Transferido à equipe', em_conversa: 'Sofia conversando', novo: 'Novo' };
+  const ETAPAS = { atendimento_humano: 'Transferido à equipe', em_conversa: 'Sofia conversando', agendado: 'Agendado', novo: 'Novo' };
   const TEMPS = { quente: '🔥 Quente', morno: '🌤️ Morno', frio: '❄️ Frio' };
   let leads = [], periodo = 7, chaveCancelada = false;
 
@@ -161,7 +164,7 @@
   }
   const tempKey = l => TEMPS[l.temperatura] ? l.temperatura : 'sem';
   const tempTag = l => { const k = tempKey(l); return `<span class="tag t-${k}">${k === 'sem' ? 'Sem classificação' : TEMPS[k]}</span>`; };
-  const etapaTag = l => { const e = l.etapa_funil || 'novo'; return `<span class="tag ${e === 'atendimento_humano' ? 'e-humano' : ''}">${esc(ETAPAS[e] || e)}</span>`; };
+  const etapaTag = l => { const e = l.etapa_funil || 'novo'; return `<span class="tag ${e === 'atendimento_humano' ? 'e-humano' : e === 'agendado' ? 'e-agendado' : ''}">${esc(ETAPAS[e] || e)}</span>`; };
 
   function doPeriodo() {
     if (!periodo) return leads;
@@ -183,7 +186,7 @@
     const respondeu = base.filter(l => hist(l).some(m => papel(m) === 'paciente') && hist(l).filter(m => papel(m) === 'paciente').length > 1).length;
     $('kpis').innerHTML = [
       [base.length, 'Leads no período', ''], [hoje, 'Leads hoje', ''], [quentes, 'Quentes', 'quente'],
-      [humano, 'Transferidos à equipe', ''], [respondeu, 'Responderam à Sofia', '']
+      [humano, 'Transferidos à equipe', ''], [base.filter(l => l.etapa_funil === 'agendado').length, 'Agendados', ''], [respondeu, 'Responderam à Sofia', '']
     ].map(([n, l, c]) => `<div class="kpi ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
     barras('bTemp', contar(base, l => tempKey(l) === 'sem' ? 'Sem classificação' : TEMPS[l.temperatura]));
     barras('bEtapa', contar(base, l => ETAPAS[l.etapa_funil || 'novo'] || l.etapa_funil));
@@ -227,9 +230,22 @@
     ].map(([k, v]) => `<div><b>${k}:</b> ${v}</div>`).join('');
     $('painel').innerHTML = `<div class="cab"><div><b>${esc(limpaNome(l.nome))}</b><small>${esc(fone(l.telefone))} · <a style="color:#e6c98a" target="_blank" rel="noopener" href="https://wa.me/${esc(String(l.telefone || '').replace(/\D/g, ''))}">abrir no WhatsApp</a></small></div><button id="fechar">Fechar</button></div>
       <div class="resumo">${linhas}${l.resumo_triagem ? `<div style="margin-top:6px"><b>Resumo:</b> ${esc(l.resumo_triagem)}</div>` : ''}</div>
+      <div class="acoes-lead">${l.etapa_funil === 'agendado'
+        ? '<button id="btnDesagendar">Voltar para atendimento humano</button><small>Agendado: sai dos resgates.</small>'
+        : '<button class="ok" id="btnAgendado">Marcar como Agendado</button><small>Sai dos resgates e do co-piloto.</small>'}</div>
       <div class="conversa" id="conv">${html || '<div class="vazio">Sem mensagens registradas.</div>'}</div>`;
     $('gaveta').classList.add('aberta');
     $('fechar').onclick = fechar; const c = $('conv'); c.scrollTop = c.scrollHeight;
+    const mudar = async nova => {
+      try {
+        const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/painel_atualizar_etapa', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE },
+          body: JSON.stringify({ p_slug: SLUG, p_chave: lerChave(), p_lead_id: l.id, p_nova_etapa: nova, p_alterado_por: 'painel' }) });
+        const j = await r.json(); if (j && j.erro) throw new Error(j.erro);
+        l.etapa_funil = nova; fechar(); await atualizar();
+      } catch (e) { alert('Não foi possível atualizar: ' + e.message); }
+    };
+    if ($('btnAgendado')) $('btnAgendado').onclick = () => mudar('agendado');
+    if ($('btnDesagendar')) $('btnDesagendar').onclick = () => mudar('atendimento_humano');
   }
   const fechar = () => $('gaveta').classList.remove('aberta');
 
