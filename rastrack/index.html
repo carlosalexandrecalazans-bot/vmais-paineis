@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex,nofollow" />
+<title>RASTRACKDASH | Funil de vendas x conversão - VMais</title>
+<style>
+  :root{
+    --bg:#0e1316; --card:#151b1f; --card2:#1a2227; --border:#242d33; --text:#e8edef; --muted:#8a979e;
+    --accent:#4fd1b8; --label:#e0a15a; --danger:#d9625f; --ok:#4fd1b8; --warn:#e0b45a; --blue:#6aa8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{background:var(--bg);color:var(--text)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  #login{max-width:360px;margin:110px auto;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:26px}
+  #login h2{font-size:16px;margin-bottom:14px}
+  #login input{width:100%;padding:11px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;margin-bottom:10px}
+  #loginErr{color:var(--danger);font-size:12px;margin-top:8px;min-height:14px}
+  .btn{background:var(--card2);color:var(--text);border:1px solid var(--border);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:12px}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#0b2a25;border-color:var(--accent);font-weight:600;width:100%;padding:11px}
+  #app{display:none}
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 22px 60px}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--border);margin-bottom:20px}
+  .eyebrow{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--label);font-size:12px;letter-spacing:1px;margin-bottom:6px}
+  h1{font-size:30px;font-weight:700}
+  .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  select,input[type=text]{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 14px;font-size:14px}
+  #clienteSel{min-width:270px;border:1px solid var(--accent);font-size:15px}
+  .upd{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted);font-size:12px}
+  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{background:var(--card);border:1px solid var(--border);color:var(--text);padding:7px 16px;border-radius:99px;cursor:pointer;font-size:13px}
+  .tab.active{background:var(--accent);color:#0b2a25;border-color:var(--accent);font-weight:600}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 14px;position:relative;overflow:hidden}
+  .kpi b{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:22px;font-weight:600;margin-bottom:4px;white-space:nowrap}
+  .kpi span{font-size:12px;color:var(--muted)}
+  .kpi::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:36px;background:var(--accent);opacity:.7}
+  .kpi.d b{color:var(--danger)} .kpi.d::after{background:var(--danger)}
+  .kpi.g b{color:var(--ok)}
+  .kpi.v::after{background:var(--label)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:18px}
+  .box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px;overflow:hidden}
+  .box h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;gap:8px}
+  .box h3 em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:400}
+  .bar{display:grid;grid-template-columns:150px 1fr 40px;gap:10px;align-items:center;font-size:13px;margin-bottom:9px}
+  .bar .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .t{background:var(--card2);height:8px;border-radius:99px;overflow:hidden}
+  .bar .f{background:var(--accent);height:100%;border-radius:99px}
+  .bar .n{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+  .empty{font-size:12px;color:var(--muted)}
+  .tbl-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:500;padding:12px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th.r,td.r{text-align:right}
+  tr.click{cursor:pointer} tr.click:hover td{background:var(--card2)}
+  tr.tot td{font-weight:700;background:var(--card2)}
+  .num{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .pill{display:inline-block;border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+  .pill.perdido{border-color:var(--danger);color:var(--danger)}
+  .pill.venda{border-color:var(--ok);color:var(--ok)}
+  .pill.google{border-color:var(--blue);color:var(--blue)}
+  .pill.meta{border-color:var(--warn);color:var(--warn)}
+  .dot{color:var(--muted);font-size:12px}
+  .dot.ok{color:var(--ok)}
+  .filters{display:grid;grid-template-columns:1fr 200px 200px;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border)}
+  .head{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 0}
+  .head h2{font-size:17px}
+  .more{display:block;margin:14px auto}
+  .sub{color:var(--muted);font-size:12px}
+  @media(max-width:720px){.filters{grid-template-columns:1fr} h1{font-size:24px} #clienteSel{min-width:100%} .top-right{width:100%}}
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>RASTRACKDASH · Acesso interno VMais</h2>
+  <input type="password" id="chaveInput" placeholder="Chave de acesso" onkeydown="if(event.key==='Enter')entrar()" />
+  <button class="btn primary" onclick="entrar()">Entrar</button>
+  <div id="loginErr"></div>
+</div>
+
+<div id="app">
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="eyebrow">RASTRACKDASH</div>
+      <h1>Funil de vendas x conversão</h1>
+    </div>
+    <div class="top-right">
+      <select id="clienteSel" onchange="trocarCliente()"></select>
+      <span class="upd" id="upd">atualizando...</span>
+      <button class="btn" onclick="carregar()">Atualizar</button>
+      <button class="btn" onclick="sair()">Sair</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab" data-d="1" onclick="setDias(1)">Hoje</button>
+    <button class="tab" data-d="7" onclick="setDias(7)">7 dias</button>
+    <button class="tab active" data-d="30" onclick="setDias(30)">30 dias</button>
+    <button class="tab" data-d="0" onclick="setDias(0)">Tudo</button>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="box" id="boxClientes" style="margin-bottom:18px">
+    <h3>Clientes <em>clique em uma linha para abrir o cliente</em></h3>
+    <div class="tbl-wrap"><table id="tblClientes"></table></div>
+  </div>
+
+  <div class="grid">
+    <div class="box"><h3>Origem do lead</h3><div id="chOrigem"></div></div>
+    <div class="box"><h3>Etapa no funil</h3><div id="chEtapa"></div></div>
+    <div class="box"><h3>Campanha <em id="semCamp"></em></h3><div id="chCamp"></div></div>
+    <div class="box"><h3>Palavra-chave <em id="semTermo"></em></h3><div id="chTermo"></div></div>
+  </div>
+
+  <div class="box" style="padding:0">
+    <div class="head"><h2>Leads</h2><span class="sub num" id="cont"></span></div>
+    <div class="filters">
+      <input type="text" id="busca" placeholder="Buscar por nome, telefone, campanha ou palavra-chave" oninput="resetMais();renderLeads()" />
+      <select id="fOrigem" onchange="resetMais();renderLeads()"></select>
+      <select id="fEtapa" onchange="resetMais();renderLeads()"></select>
+    </div>
+    <div class="tbl-wrap"><table id="tblLeads"></table></div>
+    <button class="btn more" id="btnMais" onclick="mais()">Mostrar mais</button>
+  </div>
+</div>
+</div>
+
+<script>
+const SB_URL = "https://tishvpoxekxocyzdiaja.supabase.co";
+const SB_KEY = "sb_publishable_HLxjLEt9tWD_9VJeWBzdCg_7mNxU9A3";
+const SK = "vmais_rastrack_chave";
+const ETAPAS = {
+  novo:"Novo", em_conversa:"Em conversa", em_resgate:"Em resgate", rmkt:"Remarketing",
+  aguardando_agenda:"Aguardando agenda", agendado:"Agendado", "agendou visita":"Agendou visita",
+  aguardando_equipe:"Aguardando equipe", atendimento_humano:"Com a equipe", em_atendimento:"Em atendimento",
+  atendido:"Atendido", negociando:"Negociando", venda:"Venda", perdido:"Perdido"
+};
+let D = { clientes: [], leads: [] };
+let dias = 30, sel = "all", limite = 100;
+
+function esc(v){ return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function brl(n){ return (Number(n) || 0).toLocaleString("pt-BR", { style:"currency", currency:"BRL" }); }
+function fmtDt(s){ if(!s) return "—"; const d = new Date(s); return d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+function fmtFone(t){
+  const d = String(t || "").replace(/\D/g, "");
+  if (d.length >= 12 && d.startsWith("55")) { const n = d.slice(4); return "+55 (" + d.slice(2,4) + ") " + n.slice(0, n.length-4) + "-" + n.slice(-4); }
+  return d || "—";
+}
+function etapaKey(l){ return String(l.etapa_funil || "novo").toLowerCase(); }
+function etapaLabel(k){ return ETAPAS[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g," ") : "Novo"); }
+function isVenda(l){ return etapaKey(l) === "venda" || l.fechou_venda === true; }
+function isPerdido(l){ return etapaKey(l) === "perdido"; }
+function isAndamento(l){ const k = etapaKey(l); return !isVenda(l) && !isPerdido(l) && k !== "rmkt"; }
+function canal(l){
+  const cb = String(l.como_chegou || "").toLowerCase(), us = String(l.utm_source || "").toLowerCase();
+  if (l.gclid || us.indexOf("google") >= 0 || cb === "google") return "Google Ads";
+  if (l.ctwa_clid || l.fbclid || /meta|facebook|instagram|^fb$|^ig$/.test(us) || cb.indexOf("meta") >= 0) return "Meta Ads";
+  if (/whats|what\/|wats|waht|whtas|whast|site/.test(cb)) return "WhatsApp / Site";
+  if (/tel|cel/.test(cb)) return "Telefone";
+  if (cb.indexOf("porta") >= 0) return "Porta";
+  if (cb.indexOf("direto") >= 0) return "WhatsApp direto";
+  if (cb.indexOf("confirma") >= 0 || cb.indexOf("pós") >= 0 || cb.indexOf("pos-") >= 0) return "Base de clientes";
+  return "Sem origem";
+}
+function cliente(id){ return D.clientes.find(c => c.id === id) || { nome: "?", plataforma_ads: "" }; }
+function leadsSel(){ return sel === "all" ? D.leads : D.leads.filter(l => String(l.cliente_id) === sel); }
+
+async function entrar(){
+  const k = document.getElementById("chaveInput").value.trim();
+  if (!k) return;
+  sessionStorage.setItem(SK, k);
+  const ok = await carregar();
+  if (!ok) sessionStorage.removeItem(SK);
+}
+function sair(){ sessionStorage.removeItem(SK); location.reload(); }
+function setDias(d){
+  dias = d;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", Number(b.dataset.d) === d));
+  carregar();
+}
+function trocarCliente(){
+  sel = document.getElementById("clienteSel").value;
+  history.replaceState(null, "", sel === "all" ? location.pathname + location.search : "#c=" + sel);
+  resetMais();
+  document.getElementById("fOrigem").value = ""; document.getElementById("fEtapa").value = "";
+  render();
+}
+function resetMais(){ limite = 100; }
+function mais(){ limite += 200; renderLeads(); }
+
+async function carregar(){
+  const chave = sessionStorage.getItem(SK);
+  if (!chave) return false;
+  let j;
+  try {
+    const r = await fetch(SB_URL + "/rest/v1/rpc/rastrack_dados", {
+      method: "POST",
+      headers: { "apikey": SB_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_chave: chave, p_dias: dias })
+    });
+    j = await r.json();
+  } catch (e) {
+    document.getElementById("loginErr").textContent = "Falha de conexão. Tente novamente.";
+    return false;
+  }
+  if (!j || j.erro || !Array.isArray(j.leads)) {
+    document.getElementById("loginErr").textContent = "Chave inválida.";
+    return false;
+  }
+  D = j;
+  document.getElementById("login").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  document.getElementById("upd").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  montarMenu();
+  resetMais();
+  render();
+  return true;
+}
+
+function montarMenu(){
+  const s = document.getElementById("clienteSel");
+  const hash = (location.hash.match(/#c=(\d+)/) || [])[1];
+  if (hash && sel === "all" && D.clientes.some(c => String(c.id) === hash)) sel = hash;
+  s.innerHTML = '<option value="all">Visão geral · todos os clientes</option>' +
+    D.clientes.map(c => '<option value="' + c.id + '">' + esc(c.nome) + '</option>').join("");
+  s.value = D.clientes.some(c => String(c.id) === sel) ? sel : "all";
+  sel = s.value;
+}
+
+function contar(arr, fn){ const m = {}; arr.forEach(x => { const k = fn(x); if (k) m[k] = (m[k] || 0) + 1; }); return m; }
+function barras(id, map, top){
+  const el = document.getElementById(id);
+  const e = Object.entries(map).sort((a,b) => b[1]-a[1]).slice(0, top || 8);
+  if (!e.length) { el.innerHTML = '<div class="empty">Sem dados no período</div>'; return; }
+  const max = e[0][1] || 1;
+  el.innerHTML = e.map(([k,n]) => '<div class="bar"><div class="l" title="' + esc(k) + '">' + esc(k) + '</div><div class="t"><div class="f" style="width:' + Math.round(n/max*100) + '%"></div></div><div class="n">' + n + '</div></div>').join("");
+}
+
+function render(){
+  const L = leadsSel();
+  const master = sel === "all";
+  const total = L.length;
+  const g = L.filter(l => canal(l) === "Google Ads").length;
+  const m = L.filter(l => canal(l) === "Meta Ads").length;
+  const sem = L.filter(l => canal(l) === "Sem origem").length;
+  const and = L.filter(isAndamento).length;
+  const vend = L.filter(isVenda);
+  const val = vend.reduce((s,l) => s + (Number(l.valor_venda) || 0), 0);
+  const perd = L.filter(isPerdido).length;
+  const rastreados = L.filter(l => l.gclid || l.ctwa_clid || l.fbclid || l.utm_campaign).length;
+
+  const k = [];
+  k.push(["", total, "Leads no período"]);
+  if (master) { k.push(["", g, "Google Ads"]); k.push(["", m, "Meta Ads"]); k.push(["", sem, "Sem origem"]); }
+  else { k.push(["", rastreados, "Com origem rastreada (campanha/clique)"]); }
+  k.push(["", and, "Em andamento"]);
+  k.push(["g", vend.length, "Vendas"]);
+  k.push(["v", brl(val), "Valor vendido"]);
+  k.push(["d", perd, "Perdidos"]);
+  document.getElementById("kpis").innerHTML = k.map(x => '<div class="kpi ' + x[0] + '"><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></div>').join("");
+
+  document.getElementById("boxClientes").style.display = master ? "block" : "none";
+  if (master) renderClientes();
+
+  barras("chOrigem", contar(L, canal));
+  barras("chEtapa", contar(L, l => etapaLabel(etapaKey(l))));
+  const comCamp = L.filter(l => l.utm_campaign);
+  const comTermo = L.filter(l => l.utm_term);
+  const pref = l => master ? cliente(l.cliente_id).nome + " · " : "";
+  barras("chCamp", contar(comCamp, l => pref(l) + l.utm_campaign));
+  barras("chTermo", contar(comTermo, l => pref(l) + l.utm_term));
+  document.getElementById("semCamp").textContent = (total - comCamp.length) + " sem campanha";
+  document.getElementById("semTermo").textContent = (total - comTermo.length) + " sem palavra-chave";
+
+  const fo = document.getElementById("fOrigem"), fe = document.getElementById("fEtapa");
+  const vo = fo.value, ve = fe.value;
+  fo.innerHTML = '<option value="">Toda origem</option>' + Object.keys(contar(L, canal)).sort().map(c => '<option>' + esc(c) + '</option>').join("");
+  fe.innerHTML = '<option value="">Toda etapa</option>' + Object.keys(contar(L, l => etapaLabel(etapaKey(l)))).sort().map(c => '<option>' + esc(c) + '</option>').join("");
+  fo.value = vo; fe.value = ve;
+  renderLeads();
+}
+
+function renderClientes(){
+  const rows = D.clientes.map(c => {
+    const L = D.leads.filter(l => l.cliente_id === c.id);
+    const v = L.filter(isVenda);
+    return {
+      id: c.id, nome: c.nome, n: L.length,
+      g: L.filter(l => canal(l) === "Google Ads").length,
+      m: L.filter(l => canal(l) === "Meta Ads").length,
+      o: L.filter(l => { const x = canal(l); return x !== "Google Ads" && x !== "Meta Ads"; }).length,
+      and: L.filter(isAndamento).length, v: v.length,
+      val: v.reduce((s,l) => s + (Number(l.valor_venda) || 0), 0),
+      p: L.filter(isPerdido).length
+    };
+  }).sort((a,b) => b.n - a.n);
+  const t = rows.reduce((a,r) => ({ n:a.n+r.n, g:a.g+r.g, m:a.m+r.m, o:a.o+r.o, and:a.and+r.and, v:a.v+r.v, val:a.val+r.val, p:a.p+r.p }), { n:0,g:0,m:0,o:0,and:0,v:0,val:0,p:0 });
+  const pc = r => r.n ? (r.v / r.n * 100).toFixed(1).replace(".", ",") + "%" : "—";
+  document.getElementById("tblClientes").innerHTML =
+    '<tr><th>Cliente</th><th class="r">Leads</th><th class="r">Google Ads</th><th class="r">Meta Ads</th><th class="r">Outras / sem origem</th><th class="r">Em andamento</th><th class="r">Vendas</th><th class="r">Valor</th><th class="r">Perdidos</th><th class="r">Venda/lead</th></tr>' +
+    rows.map(r => '<tr class="click" onclick="abrir(' + r.id + ')"><td><b>' + esc(r.nome) + '</b></td><td class="r num">' + r.n + '</td><td class="r num">' + r.g + '</td><td class="r num">' + r.m + '</td><td class="r num">' + r.o + '</td><td class="r num">' + r.and + '</td><td class="r num">' + r.v + '</td><td class="r num">' + esc(brl(r.val)) + '</td><td class="r num">' + r.p + '</td><td class="r num">' + pc(r) + '</td></tr>').join("") +
+    '<tr class="tot"><td>Total</td><td class="r num">' + t.n + '</td><td class="r num">' + t.g + '</td><td class="r num">' + t.m + '</td><td class="r num">' + t.o + '</td><td class="r num">' + t.and + '</td><td class="r num">' + t.v + '</td><td class="r num">' + esc(brl(t.val)) + '</td><td class="r num">' + t.p + '</td><td class="r num">' + pc(t) + '</td></tr>';
+}
+function abrir(id){ document.getElementById("clienteSel").value = String(id); trocarCliente(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+function conv(l){
+  const c = cliente(l.cliente_id), p = String(c.plataforma_ads || ""), o = canal(l);
+  if (o === "Google Ads" && p.indexOf("google") >= 0) return l.enviado_google ? '<span class="dot ok">● Google enviado</span>' : '<span class="dot">● Google pendente</span>';
+  if (o === "Meta Ads" && p.indexOf("meta") >= 0) return l.enviado_meta ? '<span class="dot ok">● Meta enviado</span>' : '<span class="dot">● Meta pendente</span>';
+  return '<span class="dot">—</span>';
+}
+
+function renderLeads(){
+  const master = sel === "all";
+  const q = document.getElementById("busca").value.toLowerCase().trim();
+  const fo = document.getElementById("fOrigem").value, fe = document.getElementById("fEtapa").value;
+  const F = leadsSel().filter(l => {
+    if (fo && canal(l) !== fo) return false;
+    if (fe && etapaLabel(etapaKey(l)) !== fe) return false;
+    if (q && ![l.nome, l.telefone, l.utm_campaign, l.utm_term, cliente(l.cliente_id).nome].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById("cont").textContent = F.length + " leads";
+  const rows = F.slice(0, limite).map(l => {
+    const k = etapaKey(l);
+    const cls = k === "perdido" ? "perdido" : (isVenda(l) ? "venda" : "");
+    const o = canal(l);
+    const oc = o === "Google Ads" ? "google" : (o === "Meta Ads" ? "meta" : "");
+    const det = [l.utm_campaign ? "campanha " + l.utm_campaign : "", l.utm_term ? "“" + l.utm_term + "”" : "", l.gclid ? "gclid ✓" : ""].filter(Boolean).join(" · ");
+    return '<tr><td><b>' + esc(l.nome || "Sem nome") + '</b></td>' +
+      '<td class="num">' + esc(fmtFone(l.telefone)) + '</td>' +
+      (master ? '<td>' + esc(cliente(l.cliente_id).nome) + '</td>' : '') +
+      '<td><span class="pill ' + cls + '">' + esc(etapaLabel(k)) + '</span></td>' +
+      '<td><span class="pill ' + oc + '">' + esc(o) + '</span><div class="sub" style="margin-top:4px">' + esc(det) + '</div></td>' +
+      '<td class="num">' + (Number(l.valor_venda) ? esc(brl(l.valor_venda)) : "—") + '</td>' +
+      '<td>' + conv(l) + '</td>' +
+      '<td class="num">' + esc(fmtDt(l.atualizado || l.quando)) + '</td></tr>';
+  }).join("");
+  document.getElementById("tblLeads").innerHTML =
+    '<tr><th>Nome</th><th>Telefone</th>' + (master ? '<th>Cliente</th>' : '') + '<th>Estágio</th><th>Origem</th><th>Valor</th><th>Conversão</th><th>Atualizado</th></tr>' + rows;
+  document.getElementById("btnMais").style.display = F.length > limite ? "block" : "none";
+}
+
+if (sessionStorage.getItem(SK)) carregar();
+</script>
+</body>
+</html>
