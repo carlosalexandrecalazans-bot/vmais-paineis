@@ -76,7 +76,7 @@
 <body>
 <div id="login">
   <h2>RASTRACKDASH · Acesso interno VMais</h2>
-  <input type="password" id="chaveInput" placeholder="Chave de acesso" onkeydown="if(event.key==='Enter')entrar()" />
+  <input type="text" id="chaveInput" autocapitalize="off" spellcheck="false" placeholder="Chave de acesso (só na 1ª vez)" autocomplete="off" onkeydown="if(event.key==='Enter')entrar()" />
   <button class="btn primary" onclick="entrar()">Entrar</button>
   <div id="loginErr"></div>
 </div>
@@ -171,13 +171,13 @@ function cliente(id){ return D.clientes.find(c => c.id === id) || { nome: "?", p
 function leadsSel(){ return sel === "all" ? D.leads : D.leads.filter(l => String(l.cliente_id) === sel); }
 
 async function entrar(){
-  const k = document.getElementById("chaveInput").value.trim();
+  const k = document.getElementById("chaveInput").value.replace(/\s+/g,"");
   if (!k) return;
-  sessionStorage.setItem(SK, k);
+  localStorage.setItem(SK, k);
   const ok = await carregar();
-  if (!ok) sessionStorage.removeItem(SK);
+  if (!ok) localStorage.removeItem(SK);
 }
-function sair(){ sessionStorage.removeItem(SK); location.reload(); }
+function sair(){ localStorage.removeItem(SK); location.reload(); }
 function setDias(d){
   dias = d;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", Number(b.dataset.d) === d));
@@ -194,7 +194,7 @@ function resetMais(){ limite = 100; }
 function mais(){ limite += 200; renderLeads(); }
 
 async function carregar(){
-  const chave = sessionStorage.getItem(SK);
+  const chave = localStorage.getItem(SK);
   if (!chave) return false;
   let j;
   try {
@@ -346,7 +346,12 @@ function renderLeads(){
   document.getElementById("btnMais").style.display = F.length > limite ? "block" : "none";
 }
 
-if (sessionStorage.getItem(SK)) carregar();
+(function(){
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if (m) { try { localStorage.setItem(SK, decodeURIComponent(m[1]).replace(/\s+/g,"")); } catch(e){}
+    history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/[#&]k=[^&]+&?/, "#").replace(/#$/, "")); }
+})();
+if (localStorage.getItem(SK)) carregar();
 </script>
 </body>
 </html>
