@@ -395,6 +395,25 @@
   canvas { max-height: 200px; }
   .chart-wrap { max-width: 260px; margin: 0 auto; }
 
+  .fotos-bar { display:flex; gap:8px; flex-wrap:wrap; padding:14px 14px 0; }
+  .fotos-bar input, .fotos-bar select { padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--paper); font-size:14px; flex:1 1 160px; min-width:0; }
+  .fotos-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; padding:14px; }
+  .foto-card { background:var(--paper); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+  .foto-card.off { opacity:.55; }
+  .foto-card img { width:100%; aspect-ratio:3/4; object-fit:cover; background:#eee; cursor:zoom-in; }
+  .foto-info { padding:8px; font-size:12px; display:flex; flex-direction:column; gap:3px; flex:1; }
+  .foto-info b { font-size:13px; }
+  .foto-info .meta { color:var(--ink-soft); }
+  .foto-badge { display:inline-block; background:var(--gold); color:#fff; border-radius:6px; padding:1px 6px; font-size:10px; font-weight:700; width:max-content; }
+  .foto-badge.off { background:var(--danger); }
+  .foto-acoes { display:flex; gap:6px; padding:0 8px 8px; }
+  .foto-acoes button { flex:1; padding:6px 4px; border:1px solid var(--line); border-radius:6px; background:transparent; font-size:12px; cursor:pointer; color:var(--ink-soft); }
+  #fotoFormModal, #fotoZoomModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:60; align-items:center; justify-content:center; padding:12px; }
+  #fotoFormModal .box { background:#fff; border-radius:12px; padding:18px; width:100%; max-width:420px; max-height:92vh; overflow:auto; }
+  #fotoFormModal label { display:block; font-size:12px; font-weight:700; margin:10px 0 4px; }
+  #fotoFormModal input[type=text], #fotoFormModal select, #fotoFormModal textarea { width:100%; padding:9px 10px; border:1px solid #ccc; border-radius:8px; font-size:14px; font-family:inherit; }
+  #fotoFormModal .hint { font-size:11px; color:var(--ink-soft); margin-top:3px; }
+  #fotoPreview { width:100%; max-height:240px; object-fit:contain; margin-top:8px; border-radius:8px; display:none; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -409,6 +428,7 @@
     <button class="main-tab active" id="mainTabFunil" onclick="mudarAba('funil')">Funil</button>
     <button class="main-tab" id="mainTabDashboard" onclick="mudarAba('dashboard')">Dashboard</button>
     <button class="main-tab" id="mainTabTrafego" onclick="mudarAba('trafego')">Tráfego Pago</button>
+    <button class="main-tab" id="mainTabFotos" onclick="mudarAba('fotos')">Fotos</button>
   </div>
 </header>
 
@@ -468,6 +488,40 @@
     </div>
   </main>
 </div>
+
+<!-- ABA FOTOS -->
+<div id="abaFotos" class="hidden">
+  <div class="fotos-bar">
+    <button class="btn btn-primary" style="flex:0 0 auto;padding:9px 14px;font-size:14px;" onclick="abrirFotoForm()">＋ Nova foto</button>
+    <input type="text" id="fotosBusca" placeholder="Buscar: o que o cliente pediu (ex: bigode chinês)" oninput="renderFotos()" />
+    <select id="fotosCategoria" onchange="renderFotos()"><option value="">Todos os procedimentos</option></select>
+  </div>
+  <div class="fotos-grid" id="fotosGrid"><div class="empty">Carregando fotos…</div></div>
+</div>
+
+<div id="fotoFormModal">
+  <div class="box">
+    <h3 style="margin:0 0 4px;" id="fotoFormTitulo">Nova foto</h3>
+    <div id="fotoArquivoWrap">
+      <label>Foto</label>
+      <input type="file" id="fotoArquivo" accept="image/*" onchange="previewFoto()" />
+    </div>
+    <img id="fotoPreview" alt="" />
+    <label>Procedimento</label>
+    <select id="fotoCategoria"></select>
+    <input type="text" id="fotoCategoriaNova" placeholder="Nome do novo procedimento" class="hidden" style="margin-top:6px;" />
+    <label>Como o cliente pergunta (palavras separadas por vírgula)</label>
+    <input type="text" id="fotoRegiao" placeholder="ex: bigode chinês, sulco, nasolabial" />
+    <div class="hint">A Sofia usa estas palavras para achar a foto. Coloque os nomes que o cliente costuma falar.</div>
+    <label>Legenda que vai junto com a foto</label>
+    <input type="text" id="fotoLegenda" placeholder="ex: Bigode chinês antes e depois ✨" />
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+      <button class="btn btn-secondary" style="flex:0 0 auto;padding:9px 14px;" onclick="fecharFotoForm()">Cancelar</button>
+      <button class="btn btn-primary" id="fotoSalvarBtn" style="flex:0 0 auto;padding:9px 14px;" onclick="salvarFoto()">Salvar</button>
+    </div>
+  </div>
+</div>
+<div id="fotoZoomModal" onclick="this.style.display='none'"><img id="fotoZoomImg" style="max-width:100%;max-height:100%;border-radius:8px;" alt=""></div>
 
 <div class="toast" id="toast"></div>
 
@@ -676,6 +730,113 @@
     setTimeout(() => t.classList.remove('show'), 2200);
   }
 
+  // ---------- Aba Fotos ----------
+  let fotosLista = [];
+  let fotoEditando = null;
+  let fotoImagemB64 = null;
+  const escF = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function carregarFotos() {
+    try {
+      const res = await apiFetch(API_BASE + '/funil-fotos?slug=' + encodeURIComponent(SLUG));
+      const dados = await res.json();
+      if (!res.ok || !dados.ok) throw new Error('falha');
+      fotosLista = dados.fotos || [];
+      const sel = document.getElementById('fotosCategoria');
+      const atual = sel.value;
+      const cats = [...new Set(fotosLista.map(f => f.categoria))].sort();
+      sel.innerHTML = '<option value="">Todos os procedimentos</option>' + cats.map(c => '<option>' + escF(c) + '</option>').join('');
+      sel.value = cats.includes(atual) ? atual : '';
+      renderFotos();
+    } catch (e) {
+      document.getElementById('fotosGrid').innerHTML = '<div class="empty">Não consegui carregar as fotos. Atualize a página.</div>';
+    }
+  }
+  function renderFotos() {
+    const q = (document.getElementById('fotosBusca').value || '').trim().toLowerCase();
+    const cat = document.getElementById('fotosCategoria').value;
+    const maisRecente = {};
+    fotosLista.filter(f => f.ativo).forEach(f => { if (!maisRecente[f.categoria] || f.created_at > maisRecente[f.categoria].created_at || (f.created_at === maisRecente[f.categoria].created_at && f.id > maisRecente[f.categoria].id)) maisRecente[f.categoria] = f; });
+    const lista = fotosLista.filter(f => (!cat || f.categoria === cat) && (!q || (f.categoria + ' ' + (f.regiao || '') + ' ' + (f.legenda || '')).toLowerCase().includes(q)))
+      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    const g = document.getElementById('fotosGrid');
+    if (!lista.length) { g.innerHTML = '<div class="empty">Nenhuma foto encontrada.</div>'; return; }
+    g.innerHTML = lista.map(f => {
+      const d = f.created_at ? new Date(f.created_at).toLocaleDateString('pt-BR') : '';
+      const novo = maisRecente[f.categoria] && maisRecente[f.categoria].id === f.id;
+      return '<div class="foto-card' + (f.ativo ? '' : ' off') + '">' +
+        '<img loading="lazy" src="' + escF(f.url) + '" alt="" onclick="zoomFoto(' + f.id + ')">' +
+        '<div class="foto-info"><b>' + escF(f.categoria) + '</b>' +
+        (novo ? '<span class="foto-badge">mais recente</span>' : '') + (f.ativo ? '' : '<span class="foto-badge off">desativada</span>') +
+        '<span class="meta">Cliente fala: ' + escF(f.regiao || '—') + '</span>' +
+        '<span class="meta">' + escF(f.legenda) + '</span><span class="meta">Cadastrada em ' + d + '</span></div>' +
+        '<div class="foto-acoes"><button onclick="abrirFotoForm(' + f.id + ')">Editar</button>' +
+        '<button onclick="alternarFoto(' + f.id + ')">' + (f.ativo ? 'Desativar' : 'Ativar') + '</button></div></div>';
+    }).join('');
+  }
+  function zoomFoto(id) {
+    const f = fotosLista.find(x => x.id === id); if (!f) return;
+    document.getElementById('fotoZoomImg').src = f.url;
+    document.getElementById('fotoZoomModal').style.display = 'flex';
+  }
+  function abrirFotoForm(id) {
+    fotoEditando = id ? fotosLista.find(f => f.id === id) : null;
+    fotoImagemB64 = null;
+    const cats = [...new Set(fotosLista.map(f => f.categoria))].sort();
+    const sel = document.getElementById('fotoCategoria');
+    sel.innerHTML = cats.map(c => '<option>' + escF(c) + '</option>').join('') + '<option value="__nova">Outro procedimento…</option>';
+    sel.onchange = () => document.getElementById('fotoCategoriaNova').classList.toggle('hidden', sel.value !== '__nova');
+    document.getElementById('fotoCategoriaNova').value = '';
+    document.getElementById('fotoCategoriaNova').classList.add('hidden');
+    document.getElementById('fotoArquivo').value = '';
+    const prev = document.getElementById('fotoPreview');
+    document.getElementById('fotoFormTitulo').textContent = fotoEditando ? 'Editar foto' : 'Nova foto';
+    document.getElementById('fotoArquivoWrap').classList.toggle('hidden', !!fotoEditando);
+    if (fotoEditando) { sel.value = fotoEditando.categoria; prev.src = fotoEditando.url; prev.style.display = 'block'; }
+    else { prev.removeAttribute('src'); prev.style.display = 'none'; if (document.getElementById('fotosCategoria').value) sel.value = document.getElementById('fotosCategoria').value; }
+    document.getElementById('fotoRegiao').value = fotoEditando ? (fotoEditando.regiao || '') : '';
+    document.getElementById('fotoLegenda').value = fotoEditando ? (fotoEditando.legenda || '') : '';
+    document.getElementById('fotoFormModal').style.display = 'flex';
+  }
+  function fecharFotoForm() { document.getElementById('fotoFormModal').style.display = 'none'; }
+  function previewFoto() {
+    const arq = document.getElementById('fotoArquivo').files[0]; if (!arq) return;
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600, esc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      fotoImagemB64 = c.toDataURL('image/jpeg', 0.85);
+      const prev = document.getElementById('fotoPreview'); prev.src = fotoImagemB64; prev.style.display = 'block';
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(arq);
+  }
+  async function enviarFoto(corpo) {
+    const res = await apiFetch(API_BASE + '/funil-fotos-salvar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.ok) throw new Error(d.erro || 'falha ao salvar');
+    return d;
+  }
+  async function salvarFoto() {
+    const sel = document.getElementById('fotoCategoria').value;
+    const categoria = sel === '__nova' ? document.getElementById('fotoCategoriaNova').value.trim() : sel;
+    if (!categoria) { showToast('Escolha o procedimento'); return; }
+    if (!fotoEditando && !fotoImagemB64) { showToast('Escolha a foto'); return; }
+    const btn = document.getElementById('fotoSalvarBtn'); btn.disabled = true; btn.textContent = 'Salvando…';
+    try {
+      const corpo = { categoria, regiao: document.getElementById('fotoRegiao').value, legenda: document.getElementById('fotoLegenda').value };
+      if (fotoEditando) corpo.id = fotoEditando.id; else corpo.imagem_base64 = fotoImagemB64;
+      await enviarFoto(corpo);
+      fecharFotoForm(); showToast('Foto salva'); await carregarFotos();
+    } catch (e) { showToast('Erro: ' + e.message); }
+    btn.disabled = false; btn.textContent = 'Salvar';
+  }
+  async function alternarFoto(id) {
+    const f = fotosLista.find(x => x.id === id); if (!f) return;
+    try { await enviarFoto({ id, categoria: f.categoria, ativo: !f.ativo }); showToast(f.ativo ? 'Foto desativada' : 'Foto ativada'); await carregarFotos(); }
+    catch (e) { showToast('Erro: ' + e.message); }
+  }
+
   // ---------- Abas principais ----------
   function mudarAba(aba) {
     abaAtiva = aba;
@@ -685,7 +846,10 @@
     document.getElementById('abaFunil').classList.toggle('hidden', aba !== 'funil');
     document.getElementById('abaDashboard').classList.toggle('hidden', aba !== 'dashboard');
     document.getElementById('abaTrafego').classList.toggle('hidden', aba !== 'trafego');
-    document.getElementById('filtrosGlobais').classList.toggle('hidden', aba === 'funil');
+    document.getElementById('mainTabFotos').classList.toggle('active', aba === 'fotos');
+    document.getElementById('abaFotos').classList.toggle('hidden', aba !== 'fotos');
+    document.getElementById('filtrosGlobais').classList.toggle('hidden', aba !== 'dashboard' && aba !== 'trafego');
+    if (aba === 'fotos') carregarFotos();
     if (aba === 'dashboard') renderDashboard();
     if (aba === 'trafego') renderTrafego();
   }
