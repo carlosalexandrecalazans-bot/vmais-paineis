@@ -559,6 +559,7 @@
 
 <script>
   const API_BASE = 'https://vmais.app.n8n.cloud/webhook';
+  const FOTOS_BASE = 'https://n8n-m0f9.srv1897613.hstgr.cloud/webhook'; // fotos da Sofia: n8n da VPS
   // Endereço do Worker da Cloudflare que envia mensagem e foto pelo WhatsApp sem passar pelo n8n
   // (ex.: 'https://NOME.SUBDOMINIO.workers.dev'). Vazio = usa o caminho antigo pelo n8n.
   const PAINEL_WORKER_URL = 'https://meta-webhook-filter.carlosalexandrecalazans.workers.dev';
@@ -737,7 +738,7 @@
   const escF = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   async function carregarFotos() {
     try {
-      const res = await apiFetch(API_BASE + '/funil-fotos?slug=' + encodeURIComponent(SLUG));
+      const res = await apiFetch(FOTOS_BASE + '/funil-fotos?slug=' + encodeURIComponent(SLUG));
       const dados = await res.json();
       if (!res.ok || !dados.ok) throw new Error('falha');
       fotosLista = dados.fotos || [];
@@ -812,7 +813,7 @@
     img.src = URL.createObjectURL(arq);
   }
   async function enviarFoto(corpo) {
-    const res = await apiFetch(API_BASE + '/funil-fotos-salvar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    const res = await apiFetch(FOTOS_BASE + '/funil-fotos-salvar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d.ok) throw new Error(d.erro || 'falha ao salvar');
     return d;
