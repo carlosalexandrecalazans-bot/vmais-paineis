@@ -270,7 +270,7 @@
           <div class="topo"><div><span class="nome">${esc(limpaNome(l.nome))}</span><span class="fone">${esc(fone(l.telefone))}</span></div>
             <div>${canalTag(l)} ${etapaTag(l)}</div></div>
           <div class="meta"><span>Chegou ${esc(fmt(chegada(l)))}</span>${origem ? `<span>${esc(origem)}</span>` : ''}${l.fechou_venda && l.valor_venda ? `<span>${esc(brl(l.valor_venda))}</span>` : ''}</div>
-          ${u ? `<div class="ultima">Cliente: ${esc(String(texto(u)).slice(0, 150))}</div>` : ''}
+          ${u ? `<div class="ultima">${['humano','vendedor','atendente'].includes(String(u.role || '').toLowerCase()) ? 'Vendedor' : 'Cliente'}: ${esc(String(texto(u)).slice(0, 150))}</div>` : ''}
         </div>`;
       }).join('') : '<div class="vazio">Nenhum lead neste filtro.</div>');
   }
@@ -280,7 +280,8 @@
     hist(l).forEach(m => {
       const t = quando(m), d = t ? new Date(t).toDateString() : '';
       if (d && d !== d0) { d0 = d; html += `<div class="dia">${esc(fmt(t).replace(/ \d{2}:\d{2}$/, ''))}</div>`; }
-      html += `<div class="bolha b-paciente"><span class="quem">Cliente</span>${esc(texto(m))}<span class="hora">${esc(fmt(t).replace(/^(Hoje|Ontem|\d{2}\/\d{2}\/\d{4}) /, ''))}</span></div>`;
+      const vend = ['humano','vendedor','atendente'].includes(String(m.role || '').toLowerCase());
+      html += `<div class="bolha ${vend ? 'b-humano' : 'b-paciente'}"><span class="quem">${vend ? 'Vendedor' : 'Cliente'}</span>${esc(texto(m))}<span class="hora">${esc(fmt(t).replace(/^(Hoje|Ontem|\d{2}\/\d{2}\/\d{4}) /, ''))}</span></div>`;
     });
     const linhas = [
       ['Origem', canalTag(l)], ['Etapa', etapaTag(l)],
