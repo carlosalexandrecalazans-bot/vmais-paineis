@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel — Hipper Baterias</title>
+<style>
+  :root {
+    --bg: #F7F1E6; --paper: #FFFDF9; --ink: #2B1B12; --ink-soft: #6B5A4E;
+    --gold: #B9862E; --line: #E4D8C4; --danger: #A4442E; --success: #4C6B47; --blue: #3F6B8C;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  header { position: sticky; top: 0; z-index: 10; background: var(--ink); color: var(--bg); padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header .brand { font-family: Georgia, "Iowan Old Style", serif; font-size: 21px; }
+  header .brand small { font-family: -apple-system, sans-serif; font-size: 12px; color: var(--gold); font-weight: 600; margin-left: 8px; }
+  header .acoes { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #cdbfa8; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 7px 12px; }
+  header button { background: rgba(255,255,255,0.1); color: var(--bg); border-color: rgba(255,255,255,0.25); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 14px 60px; }
+  .periodos { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .periodos button.ativo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .kpi .n { font-family: Georgia, serif; font-size: 30px; line-height: 1.1; }
+  .kpi .l { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .kpi.quente .n { color: var(--danger); }
+  .blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .bloco { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .bloco h3 { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+  .linha { display: flex; align-items: center; gap: 8px; margin: 5px 0; font-size: 13px; }
+  .linha .rot { flex: 0 0 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .linha .barra { flex: 1; background: #efe6d3; border-radius: 6px; height: 9px; overflow: hidden; }
+  .linha .barra i { display: block; height: 100%; background: var(--gold); }
+  .linha .val { width: 28px; text-align: right; font-weight: 700; }
+  .filtros { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .filtros input, .filtros select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+  .filtros input { flex: 1; min-width: 160px; }
+  .lead { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer; }
+  .lead:hover { border-color: var(--gold); }
+  .lead .topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .lead .nome { font-weight: 700; }
+  .lead .fone { color: var(--ink-soft); font-size: 12px; margin-left: 6px; }
+  .lead .meta { font-size: 12px; color: var(--ink-soft); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .lead .ultima { font-size: 13px; margin-top: 6px; color: #4a3b30; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: #efe6d3; color: var(--ink); }
+  .t-quente { background: #f6d8cf; color: var(--danger); } .t-morno { background: #f8e8bf; color: #8a6414; }
+  .t-frio { background: #d8e6f0; color: var(--blue); } .t-sem { background: #ece7de; color: var(--ink-soft); }
+  .e-humano, .e-agendado { background: #d9e8d6; color: var(--success); }
+  .acoes-lead { padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .acoes-lead .ok { background: var(--success); color: #fff; border-color: var(--success); }
+  .acoes-lead small { color: var(--ink-soft); }
+  .vazio { text-align: center; color: var(--ink-soft); padding: 30px 0; }
+  .gaveta { position: fixed; inset: 0; background: rgba(43,27,18,.45); display: none; z-index: 30; }
+  .gaveta.aberta { display: block; }
+  .painel { position: absolute; right: 0; top: 0; bottom: 0; width: min(520px, 100%); background: var(--bg); display: flex; flex-direction: column; }
+  .painel .cab { background: var(--ink); color: var(--bg); padding: 14px 16px; display: flex; justify-content: space-between; gap: 10px; }
+  .painel .cab small { color: #cdbfa8; display: block; margin-top: 3px; }
+  .resumo { background: var(--paper); border-bottom: 1px solid var(--line); padding: 10px 16px; font-size: 13px; }
+  .resumo b { color: var(--ink-soft); font-weight: 600; }
+  .conversa { flex: 1; overflow-y: auto; padding: 14px 14px 30px; display: flex; flex-direction: column; gap: 8px; }
+  .bolha { max-width: 82%; padding: 8px 11px; border-radius: 12px; font-size: 14px; line-height: 1.38; white-space: pre-wrap; word-wrap: break-word; }
+  .bolha .quem { display: block; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; opacity: .65; margin-bottom: 2px; }
+  .bolha .hora { display: block; font-size: 10.5px; opacity: .55; margin-top: 3px; text-align: right; }
+  .b-paciente { align-self: flex-start; background: var(--paper); border: 1px solid var(--line); }
+  .b-sofia { align-self: flex-end; background: #E9DDC3; }
+  .b-humano { align-self: flex-end; background: #d9e8d6; }
+  .dia { align-self: center; font-size: 10.5px; font-weight: 700; background: rgba(43,27,18,.1); color: var(--ink-soft); padding: 3px 12px; border-radius: 999px; margin: 6px 0 2px; }
+  #aviso { text-align: center; padding: 40px 16px; color: var(--ink-soft); }
+  .periodos select, .periodos input[type=date] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+  .periodos select.ativo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  #custom { display: none; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-soft); }
+  #custom.on { display: inline-flex; }
+  .tag.t-google { background: #dbe7f3; color: var(--blue); } .tag.t-meta { background: #e3dcf3; color: #5b4a8c; }
+  .tag.e-venda { background: #d9e8d6; color: var(--success); } .tag.e-perdido { background: #f6d8cf; color: var(--danger); }
+  .kpi.venda .n { color: var(--success); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Hipper Baterias<small>Atendimentos do WhatsApp · origem dos leads</small></div>
+  <div class="acoes"><span id="atualizado"></span><button id="btnAtualizar">Atualizar</button><button id="btnSair" title="Esquecer a chave neste navegador">Sair</button></div>
+</header>
+<main>
+  <div class="periodos" id="periodos">
+    <button data-m="hoje">Hoje</button><button data-m="ontem">Ontem</button>
+    <button data-m="7" class="ativo">7 dias</button><button data-m="30">30 dias</button>
+    <select id="selMes" aria-label="Mês"></select>
+    <button data-m="custom">Personalizado</button>
+    <span id="custom"><input type="date" id="dDe" aria-label="De"> até <input type="date" id="dAte" aria-label="Até"></span>
+    <button data-m="tudo">Tudo</button>
+  </div>
+  <div id="aviso">Carregando…</div>
+  <div id="conteudo" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="blocos">
+      <div class="bloco"><h3>Origem do lead</h3><div id="bOrigem"></div></div>
+      <div class="bloco"><h3>Etapa</h3><div id="bEtapa"></div></div>
+      <div class="bloco"><h3>Campanha (ID)</h3><div id="bCamp"></div></div>
+      <div class="bloco"><h3>Palavra-chave</h3><div id="bTermo"></div></div>
+    </div>
+    <div class="filtros">
+      <input id="busca" type="search" placeholder="Buscar por nome ou telefone">
+      <select id="fOrigem"><option value="">Toda origem</option></select>
+      <select id="fEtapa"><option value="">Toda etapa</option></select>
+    </div>
+    <div id="lista"></div>
+  </div>
+</main>
+<div class="gaveta" id="gaveta"><div class="painel" id="painel"></div></div>
+
+<script>
+(function () {
+  const SLUG = new URLSearchParams(location.search).get('slug') || 'hipper-baterias';
+  const SUPABASE_URL = 'https://tishvpoxekxocyzdiaja.supabase.co';
+  // Chave publicável: sozinha não lê nada; a função painel_leads só devolve dados com a chave do painel.
+  const PUBLISHABLE = 'sb_publishable_HLxjLEt9tWD_9VJeWBzdCg_7mNxU9A3';
+  const STORE = 'painel_chave_' + SLUG;
+  const ETAPAS = { novo: 'Novo', em_conversa: 'Em conversa', atendimento_humano: 'Atendimento humano', em_atendimento: 'Em atendimento', negociando: 'Negociando', agendado: 'Agendado', venda: 'Venda', perdido: 'Perdido', rmkt: 'Remarketing', em_resgate: 'Em resgate' };
+  let leads = [], modo = '7', chaveCancelada = false;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = v => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const lerChave = () => { try { return localStorage.getItem(STORE) || ''; } catch (e) { return ''; } };
+  (function () { // abre direto com #k=CHAVE
+    const m = location.hash.match(/[#&]k=([^&]+)/);
+    if (m) { try { localStorage.setItem(STORE, decodeURIComponent(m[1]).replace(/\s+/g, '')); } catch (e) {} history.replaceState(null, '', location.pathname + location.search); }
+  })();
+  function pedirChave(msg) {
+    if (chaveCancelada) return '';
+    const c = (window.prompt(msg || 'Digite a chave de acesso do painel:') || '').replace(/\s+/g, '');
+    if (!c) chaveCancelada = true;
+    try { if (c) localStorage.setItem(STORE, c); } catch (e) {}
+    return c;
+  }
+  async function chamar(chave) {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/painel_leads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE },
+      body: JSON.stringify({ p_slug: SLUG, p_chave: chave || '' })
+    });
+    if (!r.ok) throw new Error('Falha ao carregar');
+    return r.json();
+  }
+  async function carregar() {
+    let chave = lerChave() || pedirChave();
+    if (!chave) throw new Error('Sem chave de acesso. Toque em Atualizar para digitar.');
+    let data = await chamar(chave);
+    if (data && data.erro) {
+      try { localStorage.removeItem(STORE); } catch (e) {}
+      chaveCancelada = false;
+      chave = pedirChave('Chave inválida. Digite a chave de acesso do painel:');
+      if (!chave) throw new Error('Chave inválida.');
+      data = await chamar(chave);
+      if (data && data.erro) throw new Error('Chave inválida.');
+    }
+    return data;
+  }
+
+  const hist = l => Array.isArray(l.historico_conversa) ? l.historico_conversa : [];
+  const quando = m => m && (m.em || m.timestamp);
+  const texto = m => m && (m.texto != null ? m.texto : m.content) || '';
+  function chegada(l) { const h = hist(l); const t = h.length ? quando(h[0]) : null; return t || l.data_hora || l.etapa_atualizada_em || null; }
+  function ultima(l) { const h = hist(l); return h.length ? h[h.length - 1] : null; }
+  function fone(t) { const d = String(t || '').replace(/\D/g, ''); const m = d.match(/^55(\d{2})(9?\d{4})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : d; }
+  const limpaNome = n => String(n || '').trim() || 'Sem nome';
+  function fmt(iso) {
+    if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return '';
+    const h = new Date(), o = new Date(); o.setDate(h.getDate() - 1);
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === h.toDateString()) return 'Hoje ' + hora;
+    if (d.toDateString() === o.toDateString()) return 'Ontem ' + hora;
+    return d.toLocaleDateString('pt-BR') + ' ' + hora;
+  }
+  function canal(l) {
+    const s = String(l.utm_source || '').toLowerCase(), c = String(l.como_chegou || '').toLowerCase();
+    if (l.gclid || s.includes('google') || c.includes('google')) return 'Google Ads';
+    if (l.ctwa_clid || l.fbclid || /face|meta|insta/.test(s) || /meta|ctwa|face/.test(c)) return 'Meta Ads';
+    return 'Sem origem';
+  }
+  const etapaNome = e => ETAPAS[e || 'novo'] || String(e || 'novo').replace(/_/g, ' ').replace(/^./, x => x.toUpperCase());
+  const etapaTag = l => { const e = l.etapa_funil || 'novo'; return `<span class="tag ${e === 'venda' ? 'e-venda' : e === 'perdido' ? 'e-perdido' : ''}">${esc(etapaNome(e))}${l.fechou_venda ? ' · vendeu' : ''}</span>`; };
+  const canalTag = l => { const c = canal(l); return `<span class="tag ${c === 'Google Ads' ? 't-google' : c === 'Meta Ads' ? 't-meta' : 't-sem'}">${c}</span>`; };
+
+  // ---- períodos (horário local do navegador)
+  const dia = (y, m, d) => new Date(y, m, d).getTime();
+  function intervalo() {
+    const n = new Date(), y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+    if (modo === 'hoje') return [dia(y, m, d), Infinity];
+    if (modo === 'ontem') return [dia(y, m, d - 1), dia(y, m, d)];
+    if (modo === '7') return [dia(y, m, d - 6), Infinity];
+    if (modo === '30') return [dia(y, m, d - 29), Infinity];
+    if (modo === 'mes') { const [a, b] = $('selMes').value.split('-').map(Number); return [dia(a, b - 1, 1), dia(a, b, 1)]; }
+    if (modo === 'custom') {
+      const de = $('dDe').value, ate = $('dAte').value;
+      const p = s => { const [a, b, c] = s.split('-').map(Number); return [a, b - 1, c]; };
+      return [de ? dia(...p(de)) : -Infinity, ate ? dia(...p(ate)) + 86400000 : Infinity];
+    }
+    return [-Infinity, Infinity];
+  }
+  function doPeriodo() {
+    const [ini, fim] = intervalo();
+    return leads.filter(l => { const c = chegada(l); if (!c) return ini === -Infinity && fim === Infinity; const t = new Date(c).getTime(); return t >= ini && t < fim; });
+  }
+  function montarMeses() {
+    const n = new Date(), sel = $('selMes'); let h = '<option value="">Mês…</option>';
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(n.getFullYear(), n.getMonth() - i, 1);
+      const nome = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      h += `<option value="${d.getFullYear()}-${d.getMonth() + 1}">${nome.charAt(0).toUpperCase() + nome.slice(1)}</option>`;
+    }
+    sel.innerHTML = h;
+    const iso = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+    const ate = new Date(), de = new Date(); de.setDate(de.getDate() - 6);
+    $('dDe').value = iso(de); $('dAte').value = iso(ate);
+  }
+  function marcarAtivo() {
+    [...$('periodos').querySelectorAll('button')].forEach(b => b.classList.toggle('ativo', b.dataset.m === modo));
+    $('selMes').classList.toggle('ativo', modo === 'mes');
+    $('custom').classList.toggle('on', modo === 'custom');
+    if (modo !== 'mes') $('selMes').value = '';
+  }
+
+  function contar(arr, f) { const m = {}; arr.forEach(x => { const k = f(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); }
+  function barras(el, pares, vazio) {
+    const max = Math.max(1, ...pares.map(p => p[1]));
+    $(el).innerHTML = pares.length ? pares.slice(0, 6).map(([k, v]) =>
+      `<div class="linha"><span class="rot" title="${esc(k)}">${esc(k)}</span><span class="barra"><i style="width:${v / max * 100}%"></i></span><span class="val">${v}</span></div>`).join('')
+      : `<div style="color:#8a7b6e;font-size:13px">${vazio || 'Sem dados'}</div>`;
+  }
+  function opcoes(sel, pares, rotulo) {
+    const atual = $(sel).value;
+    $(sel).innerHTML = `<option value="">${rotulo}</option>` + pares.map(([k]) => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+    $(sel).value = pares.some(p => p[0] === atual) ? atual : '';
+  }
+  function desenhar() {
+    const base = doPeriodo();
+    const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+    const hoje = leads.filter(l => { const c = chegada(l); return c && new Date(c).getTime() >= hoje0.getTime(); }).length;
+    const google = base.filter(l => canal(l) === 'Google Ads').length;
+    const sem = base.filter(l => canal(l) === 'Sem origem').length;
+    const vendas = base.filter(l => l.fechou_venda === true || l.etapa_funil === 'venda');
+    const valor = vendas.reduce((s, l) => s + Number(l.valor_venda || 0), 0);
+    $('kpis').innerHTML = [
+      [base.length, 'Leads no período', ''], [hoje, 'Leads hoje', ''], [google, 'Origem Google Ads', ''],
+      [sem, 'Sem origem', ''], [vendas.length, 'Vendas', 'venda'], [brl(valor), 'Valor vendido', 'venda']
+    ].map(([n, l, c]) => `<div class="kpi ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+    const porCanal = contar(base, canal), porEtapa = contar(base, l => etapaNome(l.etapa_funil));
+    barras('bOrigem', porCanal); barras('bEtapa', porEtapa);
+    barras('bCamp', contar(base, l => l.utm_campaign), 'Nenhum lead com campanha');
+    barras('bTermo', contar(base, l => l.utm_term), 'Nenhum lead com palavra-chave');
+    opcoes('fOrigem', porCanal, 'Toda origem'); opcoes('fEtapa', porEtapa, 'Toda etapa');
+    lista(base);
+  }
+  function lista(base) {
+    const q = $('busca').value.trim().toLowerCase(), fo = $('fOrigem').value, fe = $('fEtapa').value;
+    const itens = base.filter(l => {
+      if (q && !(String(l.nome || '').toLowerCase().includes(q) || String(l.telefone || '').includes(q.replace(/\D/g, '') || '§'))) return false;
+      if (fo && canal(l) !== fo) return false;
+      if (fe && etapaNome(l.etapa_funil) !== fe) return false;
+      return true;
+    }).sort((a, b) => new Date(quando(ultima(b)) || chegada(b) || 0) - new Date(quando(ultima(a)) || chegada(a) || 0));
+    $('lista').innerHTML = (itens.length ? `<div style="font-size:12px;color:var(--ink-soft);margin:0 2px 6px">${itens.length} lead${itens.length > 1 ? 's' : ''}</div>` : '') +
+      (itens.length ? itens.map(l => {
+        const u = ultima(l), origem = [l.utm_campaign, l.utm_term].filter(Boolean).join(' · ');
+        return `<div class="lead" data-id="${esc(l.id)}">
+          <div class="topo"><div><span class="nome">${esc(limpaNome(l.nome))}</span><span class="fone">${esc(fone(l.telefone))}</span></div>
+            <div>${canalTag(l)} ${etapaTag(l)}</div></div>
+          <div class="meta"><span>Chegou ${esc(fmt(chegada(l)))}</span>${origem ? `<span>${esc(origem)}</span>` : ''}${l.fechou_venda && l.valor_venda ? `<span>${esc(brl(l.valor_venda))}</span>` : ''}</div>
+          ${u ? `<div class="ultima">Cliente: ${esc(String(texto(u)).slice(0, 150))}</div>` : ''}
+        </div>`;
+      }).join('') : '<div class="vazio">Nenhum lead neste filtro.</div>');
+  }
+  function abrir(id) {
+    const l = leads.find(x => String(x.id) === String(id)); if (!l) return;
+    let d0 = '', html = '';
+    hist(l).forEach(m => {
+      const t = quando(m), d = t ? new Date(t).toDateString() : '';
+      if (d && d !== d0) { d0 = d; html += `<div class="dia">${esc(fmt(t).replace(/ \d{2}:\d{2}$/, ''))}</div>`; }
+      html += `<div class="bolha b-paciente"><span class="quem">Cliente</span>${esc(texto(m))}<span class="hora">${esc(fmt(t).replace(/^(Hoje|Ontem|\d{2}\/\d{2}\/\d{4}) /, ''))}</span></div>`;
+    });
+    const linhas = [
+      ['Origem', canalTag(l)], ['Etapa', etapaTag(l)],
+      ['Campanha (ID)', esc(l.utm_campaign || '—')], ['Palavra-chave', esc(l.utm_term || '—')],
+      ['Clique do Google (gclid)', l.gclid ? 'sim' : 'não'],
+      ['Venda', l.fechou_venda ? esc(brl(l.valor_venda)) : '—']
+    ].map(([k, v]) => `<div><b>${k}:</b> ${v}</div>`).join('');
+    $('painel').innerHTML = `<div class="cab"><div><b>${esc(limpaNome(l.nome))}</b><small>${esc(fone(l.telefone))} · <a style="color:#e6c98a" target="_blank" rel="noopener" href="https://wa.me/${esc(String(l.telefone || '').replace(/\D/g, ''))}">abrir no WhatsApp</a></small></div><button id="fechar">Fechar</button></div>
+      <div class="resumo">${linhas}${l.observacao ? `<div style="margin-top:6px"><b>Observação:</b> ${esc(l.observacao)}</div>` : ''}</div>
+      <div class="conversa" id="conv">${html || '<div class="vazio">Sem mensagens registradas.</div>'}</div>`;
+    $('gaveta').classList.add('aberta'); $('fechar').onclick = fechar; const c = $('conv'); c.scrollTop = c.scrollHeight;
+  }
+  const fechar = () => $('gaveta').classList.remove('aberta');
+
+  async function atualizar() {
+    try {
+      const data = await carregar();
+      leads = Array.isArray(data.leads) ? data.leads : [];
+      $('aviso').hidden = true; $('conteudo').hidden = false;
+      $('atualizado').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      desenhar();
+    } catch (e) { $('conteudo').hidden = true; $('aviso').hidden = false; $('aviso').textContent = e.message || 'Erro ao carregar'; }
+  }
+  $('periodos').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    modo = b.dataset.m; marcarAtivo(); desenhar();
+  });
+  $('selMes').addEventListener('change', () => { if (!$('selMes').value) return; modo = 'mes'; marcarAtivo(); desenhar(); });
+  ['dDe', 'dAte'].forEach(id => $(id).addEventListener('change', () => { modo = 'custom'; marcarAtivo(); desenhar(); }));
+  ['busca', 'fOrigem', 'fEtapa'].forEach(id => $(id).addEventListener('input', () => lista(doPeriodo())));
+  $('lista').addEventListener('click', e => { const c = e.target.closest('.lead'); if (c) abrir(c.dataset.id); });
+  $('gaveta').addEventListener('click', e => { if (e.target.id === 'gaveta') fechar(); });
+  $('btnAtualizar').onclick = () => { chaveCancelada = false; atualizar(); };
+  $('btnSair').onclick = () => { try { localStorage.removeItem(STORE); } catch (e) {} location.reload(); };
+  montarMeses(); marcarAtivo();
+  atualizar(); setInterval(() => { if (!$('gaveta').classList.contains('aberta') && !chaveCancelada) atualizar(); }, 60000);
+})();
+</script>
+</body>
+</html>
