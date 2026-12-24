@@ -70,6 +70,15 @@
   .b-humano { align-self: flex-end; background: #d9e8d6; }
   .dia { align-self: center; font-size: 10.5px; font-weight: 700; background: rgba(43,27,18,.1); color: var(--ink-soft); padding: 3px 12px; border-radius: 999px; margin: 6px 0 2px; }
   #aviso { text-align: center; padding: 40px 16px; color: var(--ink-soft); }
+
+  .marcos { padding: 10px 16px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .mtit { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .mrc { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .mrc small { display: block; color: var(--ink-soft); font-size: 11px; margin-top: 2px; }
+  .mrc button.ok { background: var(--success); color: #fff; border-color: var(--success); }
+  .mrc.on b { color: var(--success); }
+  .env.ok { color: var(--success); } .env.pend { color: var(--gold); } .env.sem { color: var(--ink-soft); } .env.erro { color: var(--danger); }
+  .msem { display: block; color: var(--ink-soft); font-size: 11px; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -95,7 +104,7 @@
     <div class="filtros">
       <input id="busca" type="search" placeholder="Buscar por nome ou telefone">
       <select id="fTemp"><option value="">Toda temperatura</option><option value="quente">Quente</option><option value="sem">Sem classificação</option></select>
-      <select id="fEtapa"><option value="">Toda etapa</option><option value="atendimento_humano">Transferido à equipe</option><option value="em_conversa">Sofia conversando</option><option value="agendado">Agendado</option></select>
+      <select id="fEtapa"><option value="">Toda etapa</option><option value="atendimento_humano">Transferido à equipe</option><option value="em_conversa">Sofia conversando</option><option value="agendado">Agendado</option><option value="venda">Venda</option></select>
     </div>
     <div id="lista"></div>
   </div>
@@ -109,7 +118,7 @@
   // Chave publicável: sozinha não lê nada; a função painel_leads só devolve dados com a chave do painel.
   const PUBLISHABLE = 'sb_publishable_HLxjLEt9tWD_9VJeWBzdCg_7mNxU9A3';
   const STORE = 'painel_chave_' + SLUG;
-  const ETAPAS = { atendimento_humano: 'Transferido à equipe', em_conversa: 'Sofia conversando', agendado: 'Agendado', novo: 'Novo' };
+  const ETAPAS = { atendimento_humano: 'Transferido à equipe', em_conversa: 'Sofia conversando', agendado: 'Agendado', venda: 'Venda', novo: 'Novo' };
   const TEMPS = { quente: '🔥 Quente', morno: '🌤️ Morno', frio: '❄️ Frio' };
   let leads = [], periodo = 7, chaveCancelada = false;
 
@@ -164,6 +173,28 @@
   }
   const tempKey = l => TEMPS[l.temperatura] ? l.temperatura : 'sem';
   const tempTag = l => { const k = tempKey(l); return `<span class="tag t-${k}">${k === 'sem' ? 'Sem classificação' : TEMPS[k]}</span>`; };
+  const MARCOS = [['fez_contato', 'Fez contato', 'Paciente conversou e é um lead real.'], ['agendado', 'Agendado', 'Agendou a avaliação. Sai dos resgates e do co-piloto.'], ['venda', 'Venda', 'Fechou cirurgia (informe o valor).']];
+  const brl = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  function marcosHtml(l) {
+    const ms = Array.isArray(l.marcos) ? l.marcos : [], envs = Array.isArray(l.envios_google) ? l.envios_google : [];
+    const temClique = !!l.gclid;
+    const linhas = MARCOS.map(([k, nome, dica]) => {
+      const m = ms.find(x => x.marco === k), env = envs.filter(x => x.tipo === k);
+      const ok = env.find(x => x.status === 'ENVIADO'), erro = env.find(x => x.status === 'ERRO');
+      let envio;
+      if (!m) envio = '';
+      else if (ok) envio = `<span class="env ok">✓ Enviado ao Google ${esc(fmt(ok.em))}</span>`;
+      else if (!temClique) envio = '<span class="env sem">Sem gclid: não dá para enviar ao Google</span>';
+      else if (erro) envio = '<span class="env erro">Erro no envio; tenta de novo no próximo ciclo</span>';
+      else envio = '<span class="env pend">Aguardando envio (roda todo dia às 20h37)</span>';
+      const val = m && k === 'venda' && m.valor ? ` · ${esc(brl(m.valor))}` : '';
+      const bt = m
+        ? (ok ? '' : `<button class="des" data-marco="${k}" data-acao="desmarcar">Desmarcar</button>`)
+        : `<button class="ok" data-marco="${k}" data-acao="marcar">Marcar</button>`;
+      return `<div class="mrc ${m ? 'on' : ''}"><div><b>${m ? '✔ ' : ''}${nome}${val}</b><small>${m ? envio : esc(dica)}</small></div>${bt}</div>`;
+    }).join('');
+    return `<div class="mtit">Status do lead e envio ao Google Ads</div>${linhas}${temClique ? '' : '<small class="msem">Este lead não veio com clique do Google (sem gclid). O status fica registrado, mas não é enviado.</small>'}`;
+  }
   const etapaTag = l => { const e = l.etapa_funil || 'novo'; return `<span class="tag ${e === 'atendimento_humano' ? 'e-humano' : e === 'agendado' ? 'e-agendado' : ''}">${esc(ETAPAS[e] || e)}</span>`; };
 
   function doPeriodo() {
@@ -186,7 +217,7 @@
     const respondeu = base.filter(l => hist(l).some(m => papel(m) === 'paciente') && hist(l).filter(m => papel(m) === 'paciente').length > 1).length;
     $('kpis').innerHTML = [
       [base.length, 'Leads no período', ''], [hoje, 'Leads hoje', ''], [quentes, 'Quentes', 'quente'],
-      [humano, 'Transferidos à equipe', ''], [base.filter(l => l.etapa_funil === 'agendado').length, 'Agendados', ''], [respondeu, 'Responderam à Sofia', '']
+      [humano, 'Transferidos à equipe', ''], [base.filter(l => l.etapa_funil === 'agendado').length, 'Agendados', ''], [respondeu, 'Responderam à Sofia', ''], [base.reduce((n, l) => n + (Array.isArray(l.envios_google) ? l.envios_google.filter(x => x.status === 'ENVIADO').length : 0), 0), 'Conversões enviadas ao Google', '']
     ].map(([n, l, c]) => `<div class="kpi ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
     barras('bTemp', contar(base, l => tempKey(l) === 'sem' ? 'Sem classificação' : TEMPS[l.temperatura]));
     barras('bEtapa', contar(base, l => ETAPAS[l.etapa_funil || 'novo'] || l.etapa_funil));
@@ -230,22 +261,30 @@
     ].map(([k, v]) => `<div><b>${k}:</b> ${v}</div>`).join('');
     $('painel').innerHTML = `<div class="cab"><div><b>${esc(limpaNome(l.nome))}</b><small>${esc(fone(l.telefone))} · <a style="color:#e6c98a" target="_blank" rel="noopener" href="https://wa.me/${esc(String(l.telefone || '').replace(/\D/g, ''))}">abrir no WhatsApp</a></small></div><button id="fechar">Fechar</button></div>
       <div class="resumo">${linhas}${l.resumo_triagem ? `<div style="margin-top:6px"><b>Resumo:</b> ${esc(l.resumo_triagem)}</div>` : ''}</div>
-      <div class="acoes-lead">${l.etapa_funil === 'agendado'
-        ? '<button id="btnDesagendar">Voltar para atendimento humano</button><small>Agendado: sai dos resgates.</small>'
-        : '<button class="ok" id="btnAgendado">Marcar como Agendado</button><small>Sai dos resgates e do co-piloto.</small>'}</div>
+      <div class="marcos" id="marcos">${marcosHtml(l)}</div>
       <div class="conversa" id="conv">${html || '<div class="vazio">Sem mensagens registradas.</div>'}</div>`;
     $('gaveta').classList.add('aberta');
     $('fechar').onclick = fechar; const c = $('conv'); c.scrollTop = c.scrollHeight;
-    const mudar = async nova => {
+    const marcar = async (marco, ativo, valor) => {
       try {
-        const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/painel_atualizar_etapa', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE },
-          body: JSON.stringify({ p_slug: SLUG, p_chave: lerChave(), p_lead_id: l.id, p_nova_etapa: nova, p_alterado_por: 'painel' }) });
+        const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/painel_marcar', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUBLISHABLE },
+          body: JSON.stringify({ p_slug: SLUG, p_chave: lerChave(), p_lead_id: l.id, p_marco: marco, p_ativo: ativo, p_valor: valor == null ? null : valor, p_por: 'painel' }) });
         const j = await r.json(); if (j && j.erro) throw new Error(j.erro);
-        l.etapa_funil = nova; fechar(); await atualizar();
+        fechar(); await atualizar();
       } catch (e) { alert('Não foi possível atualizar: ' + e.message); }
     };
-    if ($('btnAgendado')) $('btnAgendado').onclick = () => mudar('agendado');
-    if ($('btnDesagendar')) $('btnDesagendar').onclick = () => mudar('atendimento_humano');
+    $('marcos').addEventListener('click', ev => {
+      const b = ev.target.closest('button[data-marco]'); if (!b) return;
+      const marco = b.dataset.marco, ativo = b.dataset.acao === 'marcar';
+      if (marco === 'venda' && ativo) {
+        const v = window.prompt('Valor da venda (R$):'); if (v == null) return;
+        const n = parseFloat(String(v).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+        if (!(n > 0)) { alert('Informe um valor válido.'); return; }
+        return marcar(marco, true, n);
+      }
+      if (!ativo && !window.confirm('Desmarcar este status?')) return;
+      marcar(marco, ativo, null);
+    });
   }
   const fechar = () => $('gaveta').classList.remove('aberta');
 
